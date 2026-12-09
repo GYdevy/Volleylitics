@@ -81,6 +81,42 @@ def parse_segments(value: str | None) -> list[list[float]] | None:
     return normalized
 
 
+def save_set_ranges(path: Path, segments: list[list[float]] | None) -> None:
+    if segments:
+        path.write_text(
+            json.dumps(
+                [
+                    {"set": index, "start": start, "end": end}
+                    for index, (start, end) in enumerate(segments, 1)
+                ],
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+    elif not path.exists():
+        path.write_text("[]\n", encoding="utf-8")
+
+
+def build_timeline_editor_command(
+    video: Path,
+    rallies_path: Path,
+    set_ranges_path: Path | None,
+) -> list[object]:
+    command: list[object] = [
+        sys.executable,
+        "-u",
+        PROJECT_ROOT / "rally_timeline_editor.py",
+        "--video",
+        video,
+        "--rallies-json",
+        rallies_path,
+    ]
+    if set_ranges_path is not None and set_ranges_path.is_file():
+        command.extend(["--set-ranges-json", set_ranges_path])
+    return command
+
+
 def validate_calibration(path: Path) -> None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -302,6 +338,8 @@ def main() -> int:
     match_dir = Path(args.output_root).resolve() / args.match_id
     heatmap_dir = match_dir / "heatmap"
     match_dir.mkdir(parents=True, exist_ok=True)
+    set_ranges_path = match_dir / "set_ranges.json"
+    save_set_ranges(set_ranges_path, segments)
     log_path = match_dir / "pipeline.log"
     state_path = match_dir / "pipeline_state.json"
     review_control = (
@@ -438,7 +476,30 @@ def main() -> int:
                         )
                         return 2
                     if review_decision == "reviewed":
-                        emit("review", "complete", "Manual ambiguity decisions integrated")
+                        save_pipeline_state(
+                            state_path,
+                            "reviewing_timeline",
+                            video=str(video),
+                            match_id=args.match_id,
+                        )
+                        emit(
+                            "review",
+                            "running",
+                            "Ambiguity decisions saved; inspect the full rally timeline",
+                        )
+                        run_command(
+                            build_timeline_editor_command(
+                                video,
+                                final_rallies,
+                                set_ranges_path,
+                            ),
+                            log_file,
+                        )
+                        emit(
+                            "review",
+                            "complete",
+                            "Ambiguity decisions and timeline edits integrated",
+                        )
                     else:
                         emit("review", "skipped", "Continued without manual ambiguity review")
                 elif not args.resume_after_review:
