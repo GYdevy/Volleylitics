@@ -84,11 +84,13 @@ if ($LASTEXITCODE -ne 0) {
     throw "The $Backend backend installed but failed its GPU calculation. If the AMD or NVIDIA driver was just updated, restart Windows and run setup_windows.ps1 again."
 }
 
-if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
-    Write-Warning "FFmpeg is not installed or is not on PATH."
+$missingFfmpegTools = @("ffmpeg", "ffplay", "ffprobe") |
+    Where-Object { -not (Get-Command $_ -ErrorAction SilentlyContinue) }
+if ($missingFfmpegTools.Count -gt 0) {
+    Write-Warning "Required FFmpeg tools are not installed or are not on PATH: $($missingFfmpegTools -join ', ')"
     Write-Host "Install it from a new PowerShell window with: winget install --id Gyan.FFmpeg -e" -ForegroundColor Yellow
 } else {
-    Write-Host "FFmpeg found." -ForegroundColor Green
+    Write-Host "FFmpeg, ffplay, and ffprobe found." -ForegroundColor Green
 }
 
 $models = @(
