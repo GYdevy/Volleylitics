@@ -115,7 +115,18 @@ Create a calibration file once for the camera position:
   --out output/match/calibration.json
 ```
 
-Then run the complete pipeline:
+Open the Linux desktop app with `./run_linux.sh`. Choose a match video,
+use **Preview and mark sets** to save at least one range, and calibrate the
+court. The app defaults to **GPU required** and uses the same models and
+output directory as the Windows app.
+
+The launcher prefers `~/.venv-rocm/bin/python` when available, or uses the
+project's `.venv-linux`. Set `VOLLEYLITICS_PYTHON` to choose another interpreter.
+For an existing ROCm environment, install the project dependencies with
+`~/.venv-rocm/bin/python -m pip install -r requirements.txt`. The interpreter
+also needs Tk support for the desktop app.
+
+To run the pipeline from a terminal, pass arguments to the launcher:
 
 ```bash
 ./run_linux.sh \
