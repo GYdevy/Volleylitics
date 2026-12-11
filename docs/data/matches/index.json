@@ -4,6 +4,7 @@
     "matches": [
       {
         "id": "match32",
+        "clubTeam": "liga-leumit-men",
         "label": "Elitzur Natan Ashkelon - Maccabi Raanana",
         "videoId": "1B5vCCOO1p4",
         "photo": "./placeholder.svg",
@@ -18,6 +19,7 @@
       },
       {
         "id": "match31",
+        "clubTeam": "liga-leumit-men",
         "label": "Elitzur Natan Ashkelon - Hapoel Bardelas",
         "videoId": "7RS-ASeLe8Q",
         "photo": "./placeholder.svg",
@@ -32,6 +34,7 @@
       },
       {
         "id": "match27",
+        "clubTeam": "liga-leumit-men",
         "label": "Elitzur Natan Ashkelon - Bnei Herzeliya",
         "videoId": "-hMSylSN_X4",
         "photo": "./placeholder.svg",
@@ -46,6 +49,7 @@
       },
       {
         "id": "match26",
+        "clubTeam": "liga-leumit-men",
         "label": "Elitzuar Natan Ashkelon - Ramat Aviv",
         "videoId": "jOnqjoCgwWU",
         "photo": "./placeholder.svg",
@@ -60,6 +64,7 @@
       },
       {
         "id": "match25",
+        "clubTeam": "liga-leumit-men",
         "label": "Elitzur Natan Ashkelon - Beer Sheva",
         "videoId": "ogx8D_O14I4",
         "photo": "./placeholder.svg",
@@ -74,6 +79,7 @@
       },
       {
         "id": "match24",
+        "clubTeam": "liga-leumit-men",
         "label": "Elitzur Natan Ashkelon - SVA Rehovot",
         "videoId": "sTsS8zwE2lI",
         "photo": "./placeholder.svg",
@@ -88,6 +94,7 @@
       },
       {
         "id": "match23",
+        "clubTeam": "liga-leumit-men",
         "label": "Elitzur Natan Ashkelon - Ironi Givatayim",
         "videoId": "hWjn3UOphG0",
         "photo": "./placeholder.svg",
@@ -107,6 +114,7 @@
     "matches": [
       {
         "id": "match17",
+        "clubTeam": "liga-leumit-men",
         "label": "Elitzur Natan Ashkelon - Givatayim",
         "videoId": "dkr3LRiW5L0",
         "photo": "./media/season-2025/final-banner.jpg",
@@ -121,6 +129,7 @@
       },
       {
         "id": "match18",
+        "clubTeam": "liga-leumit-men",
         "label": "Elitzur Natan Ashkelon - SVA Rehovot",
         "videoId": "vdpLvj2JQoI",
         "photo": "./media/season-2025/week8.jpg",
@@ -135,6 +144,7 @@
       },
       {
         "id": "match14",
+        "clubTeam": "liga-leumit-men",
         "label": "Elitzur Natan Ashkelon - ASA Beer Sheva",
         "videoId": "l5dV5h_Lp28",
         "photo": "./media/season-2025/week8.jpg",
@@ -149,6 +159,7 @@
       },
       {
         "id": "match19",
+        "clubTeam": "liga-leumit-men",
         "label": "Elitzur Natan Ashkelon - Bnei Herzeliya",
         "videoId": "xDHqgfyFBJU",
         "photo": "./media/season-2025/week8.jpg",
@@ -163,6 +174,7 @@
       },
       {
         "id": "match9",
+        "clubTeam": "liga-leumit-men",
         "label": "Elitzur Natan Ashkelon - ASA Beer Sheva",
         "videoId": "704LAW-9Zro",
         "photo": "./media/season-2025/week8.jpg",
@@ -177,6 +189,7 @@
       },
       {
         "id": "match11",
+        "clubTeam": "liga-leumit-men",
         "label": "Elitzur Natan Ashkelon - Bnei Herzeliya",
         "videoId": "-XSwplH3FsU",
         "photo": "./media/season-2025/week8.jpg",
@@ -191,6 +204,7 @@
       },
       {
         "id": "match10",
+        "clubTeam": "liga-leumit-men",
         "label": "Elitzur Natan Ashkelon - Hapoel Drom HaSharon Gantz",
         "videoId": "2i-IDoeF370",
         "photo": "./media/season-2025/week8.jpg",
@@ -205,6 +219,7 @@
       },
       {
         "id": "match15",
+        "clubTeam": "liga-leumit-men",
         "label": "Elitzur Natan Ashkelon - Maccabi Ashdod",
         "videoId": "tpHA4RTXfjY",
         "photo": "./media/season-2025/week8.jpg",
@@ -219,6 +234,7 @@
       },
       {
         "id": "match20",
+        "clubTeam": "liga-leumit-men",
         "label": "Elitzur Natan Ashkelon - SVA Rehovot",
         "videoId": "N08GNXI2Jw4",
         "photo": "./media/season-2025/week8.jpg",
@@ -233,6 +249,7 @@
       },
       {
         "id": "match21",
+        "clubTeam": "liga-leumit-men",
         "label": "Elitzur Natan Ashkelon - Hapoel Kfar Saba",
         "videoId": "KG2lK31wiOg",
         "photo": "./media/season-2025/week8.jpg",

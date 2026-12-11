@@ -24,11 +24,13 @@ REQUIRED_MATCH_FIELDS = {
     "ralliesFile",
     "detailsFile",
     "date",
+    "clubTeam",
     "venue",
     "competition",
     "result",
     "setScore",
 }
+CLUB_TEAMS = {"liga-leumit-men", "liga-leumit-women", "juniors", "liga-a"}
 # These two old files use their first "team" row as a set-number header rather
 # than score data. Keep the exception narrow so newly published totals remain
 # strictly validated.
@@ -144,6 +146,7 @@ def validate_site() -> tuple[int, int, list[str]]:
             require(re.fullmatch(r"[A-Za-z0-9_-]{6,20}", match["videoId"] or ""), f"{match_id}: invalid YouTube videoId")
             require(re.fullmatch(r"\d{2}:\d{2}", match["longestRally"] or ""), f"{match_id}: invalid longestRally")
             require(re.fullmatch(r"\d+-\d+", match["setScore"] or ""), f"{match_id}: invalid setScore")
+            require(match["clubTeam"] in CLUB_TEAMS, f"{match_id}: invalid clubTeam")
             try:
                 date.fromisoformat(match["date"])
             except (TypeError, ValueError) as exc:
