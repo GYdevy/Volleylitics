@@ -17,6 +17,20 @@
         "setScore": "3-0"
       },
       {
+        "id": "match31",
+        "label": "Elitzur Natan Ashkelon - Hapoel Bardelas",
+        "videoId": "7RS-ASeLe8Q",
+        "photo": "./placeholder.svg",
+        "longestRally": "00:32",
+        "ralliesFile": "./data/matches/match31/rally_results.json",
+        "detailsFile": "./data/matches/match31/match_details.json",
+        "date": "2026-12-05",
+        "venue": "away",
+        "competition": "league",
+        "result": "win",
+        "setScore": "3-0"
+      },
+      {
         "id": "match27",
         "label": "Elitzur Natan Ashkelon - Bnei Herzeliya",
         "videoId": "-hMSylSN_X4",
