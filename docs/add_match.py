@@ -17,6 +17,13 @@ DOCS_ROOT = Path(__file__).resolve().parent
 PROJECT_ROOT = DOCS_ROOT.parent
 MATCHES_ROOT = DOCS_ROOT / "data" / "matches"
 INDEX_PATH = MATCHES_ROOT / "index.json"
+CLUB_TEAMS = {
+    "liga-leumit-men": "Liga Leumit Men",
+    "liga-leumit-women": "Liga Leumit Women",
+    "juniors": "Juniors",
+    "liga-a": "Liga A",
+}
+CLUB_TEAM_LABEL_TO_ID = {label: team_id for team_id, label in CLUB_TEAMS.items()}
 
 COLORS = {
     "background": "#0b1020",
@@ -110,6 +117,14 @@ def calculate_set_score(first: list[int], second: list[int]) -> str:
     return f"{high}-{low}"
 
 
+def normalize_club_team(value: str) -> str:
+    value = value.strip()
+    team_id = CLUB_TEAM_LABEL_TO_ID.get(value, value)
+    if team_id not in CLUB_TEAMS:
+        raise ValueError("Choose a valid club team.")
+    return team_id
+
+
 def build_complete_rally_feed(source_dir: Path, tracked_rallies: list[dict]) -> list[dict]:
     """Merge heatmap results onto the complete clipped-rally timeline.
 
@@ -174,6 +189,7 @@ def publish_match(values: dict, overwrite: bool = False) -> Path:
         raise ValueError("Match ID may contain only letters, numbers, hyphens, and underscores.")
     label = values["label"].strip()
     season = values["season"].strip()
+    club_team = normalize_club_team(values["club_team"])
     team_one = values["team_one"].strip()
     team_two = values["team_two"].strip()
     if not all((label, season, team_one, team_two)):
@@ -227,6 +243,7 @@ def publish_match(values: dict, overwrite: bool = False) -> Path:
         "ralliesFile": f"./data/matches/{match_id}/rally_results.json",
         "detailsFile": f"./data/matches/{match_id}/match_details.json",
         "date": match_date,
+        "clubTeam": club_team,
         "venue": values["venue"],
         "competition": values["competition"],
         "result": values["result"],
@@ -272,6 +289,7 @@ class AddMatchWindow(tk.Tk):
             "label": tk.StringVar(),
             "video": tk.StringVar(),
             "date": tk.StringVar(value=date.today().isoformat()),
+            "club_team": tk.StringVar(value=CLUB_TEAMS["liga-leumit-men"]),
             "venue": tk.StringVar(value="home"),
             "competition": tk.StringVar(value="league"),
             "result": tk.StringVar(value="win"),
@@ -330,8 +348,10 @@ class AddMatchWindow(tk.Tk):
         self._label(panel, "SEASON", 2, 1)
         self._entry(panel, "match_id", 3, 0)
         self._entry(panel, "season", 3, 1)
-        self._label(panel, "DISPLAY LABEL", 4)
-        self._entry(panel, "label", 5, span=2)
+        self._label(panel, "CLUB TEAM", 4, 0)
+        self._label(panel, "DISPLAY LABEL", 4, 1)
+        self._combo(panel, "club_team", tuple(CLUB_TEAMS.values()), 5, 0)
+        self._entry(panel, "label", 5, 1)
         self._label(panel, "YOUTUBE URL OR VIDEO ID", 6)
         self._entry(panel, "video", 7, span=2)
         self._label(panel, "DATE (YYYY-MM-DD)", 8, 0)
@@ -410,6 +430,8 @@ def main() -> int:
         assert extract_youtube_id("https://youtu.be/dQw4w9WgXcQ") == "dQw4w9WgXcQ"
         assert parse_scores("25, 21, 25") == [25, 21, 25]
         assert calculate_set_score([25, 21, 25], [20, 25, 22]) == "2-1"
+        assert normalize_club_team("Liga Leumit Women") == "liga-leumit-women"
+        assert normalize_club_team("juniors") == "juniors"
         return 0
     try:
         app = AddMatchWindow(args.source_dir)

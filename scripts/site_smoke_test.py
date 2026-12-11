@@ -55,6 +55,9 @@ def main() -> int:
                 body = fetch(base_url, asset_url)
                 if len(body) < 100:
                     raise ValidationError(f"Compiled asset looks truncated: {asset_url}")
+            if './team-filter.js' not in html:
+                raise ValidationError("docs/index.html does not load the club-team filter")
+            fetch(base_url, "team-filter.js")
 
             catalog = json.loads(fetch(base_url, "data/matches/index.json"))
             for group in catalog:
