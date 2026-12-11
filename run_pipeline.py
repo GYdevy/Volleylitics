@@ -266,9 +266,21 @@ def save_pipeline_state(path: Path, phase: str, **details) -> None:
 def wait_for_review_control(path: Path) -> str:
     while True:
         if path.is_file():
-            decision = path.read_text(encoding="utf-8").strip().lower()
-            path.unlink(missing_ok=True)
+            try:
+                decision = path.read_text(encoding="utf-8").strip().lower()
+            except PermissionError:
+                time.sleep(0.1)
+                continue
             if decision in {"continue", "reviewed", "pause"}:
+                # PowerShell's Set-Content can leave a short-lived Windows file
+                # lock after the GUI signals us. Consuming a valid decision must
+                # not fail the pipeline merely because cleanup races that lock.
+                for _attempt in range(20):
+                    try:
+                        path.unlink(missing_ok=True)
+                        break
+                    except PermissionError:
+                        time.sleep(0.05)
                 return decision
         time.sleep(0.25)
 
@@ -411,7 +423,30 @@ def main() -> int:
                     shutil.copyfile(rallies_path, final_rallies)
                 rallies = json.loads(rallies_path.read_text(encoding="utf-8"))
                 emit("rallies", "complete", f"Reusing {len(rallies)} detected rallies")
-                emit("review", "complete", "Using saved ambiguity-review decisions")
+                save_pipeline_state(
+                    state_path,
+                    "reviewing_timeline",
+                    video=str(video),
+                    match_id=args.match_id,
+                )
+                emit(
+                    "review",
+                    "running",
+                    "Using saved ambiguity decisions; inspect the full rally timeline",
+                )
+                run_command(
+                    build_timeline_editor_command(
+                        video,
+                        final_rallies,
+                        set_ranges_path,
+                    ),
+                    log_file,
+                )
+                emit(
+                    "review",
+                    "complete",
+                    "Saved ambiguity decisions and timeline edits integrated",
+                )
             else:
                 save_pipeline_state(state_path, "detecting_rallies", video=str(video))
                 emit("rallies", "running", "Detecting whistles and rally intervals")
@@ -620,3 +655,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
