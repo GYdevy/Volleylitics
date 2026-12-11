@@ -3,10 +3,27 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from run_pipeline import build_timeline_editor_command, save_set_ranges
+from unittest import mock
+
+from run_pipeline import (
+    build_timeline_editor_command,
+    save_set_ranges,
+    wait_for_review_control,
+)
 
 
 class PipelineTimelineReviewTests(unittest.TestCase):
+    def test_valid_review_decision_survives_transient_cleanup_lock(self):
+        control = mock.Mock()
+        control.is_file.return_value = True
+        control.read_text.return_value = "reviewed\n"
+        control.unlink.side_effect = PermissionError("temporarily locked")
+
+        with mock.patch("run_pipeline.time.sleep"):
+            self.assertEqual(wait_for_review_control(control), "reviewed")
+
+        self.assertEqual(control.unlink.call_count, 20)
+
     def test_set_ranges_are_persisted_for_the_editor(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "set_ranges.json"
@@ -46,3 +63,4 @@ class PipelineTimelineReviewTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

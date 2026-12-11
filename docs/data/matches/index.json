@@ -3,15 +3,15 @@
     "season": "2026-2027",
     "matches": [
       {
-        "id": "match31",
-        "label": "Elitzur Natan Ashkelon - Hapoel Bardelas",
-        "videoId": "7RS-ASeLe8Q",
+        "id": "match32",
+        "label": "Elitzur Natan Ashkelon - Maccabi Raanana",
+        "videoId": "1B5vCCOO1p4",
         "photo": "./placeholder.svg",
-        "longestRally": "00:32",
-        "ralliesFile": "./data/matches/match31/rally_results.json",
-        "detailsFile": "./data/matches/match31/match_details.json",
-        "date": "2026-12-05",
-        "venue": "away",
+        "longestRally": "00:22",
+        "ralliesFile": "./data/matches/match32/rally_results.json",
+        "detailsFile": "./data/matches/match32/match_details.json",
+        "date": "2026-12-10",
+        "venue": "home",
         "competition": "league",
         "result": "win",
         "setScore": "3-0"
@@ -234,3 +234,4 @@
     ]
   }
 ]
+
