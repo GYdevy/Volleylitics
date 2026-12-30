@@ -3,6 +3,21 @@
     "season": "2026-2027",
     "matches": [
       {
+        "id": "match33",
+        "clubTeam": "liga-leumit-men",
+        "label": "Elitzur Natan Ashkelon - Bnei Shimon",
+        "videoId": "BEbMK2J_iOA",
+        "photo": "./placeholder.svg",
+        "longestRally": "00:30",
+        "ralliesFile": "./data/matches/match33/rally_results.json",
+        "detailsFile": "./data/matches/match33/match_details.json",
+        "date": "2026-12-30",
+        "venue": "away",
+        "competition": "league",
+        "result": "win",
+        "setScore": "3-0"
+      },
+      {
         "id": "match32",
         "clubTeam": "liga-leumit-men",
         "label": "Elitzur Natan Ashkelon - Maccabi Raanana",
@@ -265,4 +280,3 @@
     ]
   }
 ]
-
