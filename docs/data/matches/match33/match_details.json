@@ -1,0 +1,22 @@
+{
+  "teams": [
+    {
+      "name": "Elitzur Natan Ashkelon",
+      "sets": [
+        27,
+        25,
+        25
+      ],
+      "total": 77
+    },
+    {
+      "name": "Bnei Shimon",
+      "sets": [
+        25,
+        15,
+        21
+      ],
+      "total": 61
+    }
+  ]
+}
