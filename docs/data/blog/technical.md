@@ -1,5 +1,7 @@
 # Volleylitics – Technical System Writeup
 
+*Last updated December 30, 2026.*
+
 This writeup summarizes the system design behind **Volleylitics**, a volleyball analytics pipeline built from raw match recordings.  
 The structure is kept practical: **goal → what failed → what I learned → what worked → results**.
 
@@ -24,12 +26,17 @@ The structure is kept practical: **goal → what failed → what I learned → w
   - [4.4 CNN Frame Classifier](#44-cnn-frame-classifier)
   - [4.5 Final Decision Cascade](#45-final-decision-cascade)
   - [4.6 Results](#46-results)
+  - [4.7 Model-based ball activity and human review](#47-model-based-ball-activity-and-human-review)
 - [5. Main Pipeline Weakness](#5-main-pipeline-weakness)
 - [6. Ball Detection](#6-ball-detection)
+  - [6.4 Dataset and hard-case iteration](#64-dataset-and-hard-case-iteration)
+  - [6.5 Match-specific false-positive exclusions](#65-match-specific-false-positive-exclusions)
 - [7. Ground Contact Detection](#7-ground-contact-detection)
   - [7.1 Problem](#71-problem)
   - [7.2 Homography Solution](#72-homography-solution)
   - [7.3 Output Example](#73-output-example)
+  - [7.4 Independent ground truth and evaluation](#74-independent-ground-truth-and-evaluation)
+  - [7.5 Harris trajectory-corner experiment](#75-harris-trajectory-corner-experiment)
 - [8. Ball Trajectory](#8-ball-trajectory)
 - [9. Site and Output](#9-site-and-output)
 - [10. Future Work](#10-future-work)
@@ -128,8 +135,8 @@ That forced a pipeline change: instead of detecting the ball everywhere, first d
       <button class="vp-step vp-p-rallies" type="button" data-title="Rally Intervals" data-description="Combines the audio and visual evidence into the final rally time windows.">
         <span class="vp-icon"><i data-lucide="timer" aria-hidden="true"></i></span><span class="vp-stage-number">03</span><span class="vp-label">Rally Intervals</span>
       </button>
-      <button class="vp-step vp-p-yolo" type="button" data-title="Ball Detection (YOLO)" data-description="Runs object detection only inside rally clips to locate the volleyball efficiently.">
-        <span class="vp-icon"><i data-lucide="focus" aria-hidden="true"></i></span><span class="vp-stage-number">04</span><span class="vp-label">Ball Detection<br><small>(YOLO)</small></span>
+      <button class="vp-step vp-p-yolo" type="button" data-title="Ball Detection (YOLO26m)" data-description="Uses low-rate ball activity during segmentation and higher-cadence detection in relevant rally clips.">
+        <span class="vp-icon"><i data-lucide="focus" aria-hidden="true"></i></span><span class="vp-stage-number">04</span><span class="vp-label">Ball Detection<br><small>(YOLO26m)</small></span>
       </button>
       <button class="vp-step vp-p-track" type="button" data-title="Ball Position Track" data-description="Links detections through time and forms a continuous ball trajectory.">
         <span class="vp-icon"><i data-lucide="route" aria-hidden="true"></i></span><span class="vp-stage-number">05</span><span class="vp-label">Ball Position<br>Track</span>
@@ -208,7 +215,7 @@ The issue was not just “find high energy in whistle frequencies”. The detect
 
 ### 3.3 Annotation and Label Anchoring
 
-I annotated whistles manually across multiple matches. A whistle annotation looked like this:
+I manually annotated 4,387 whistle events across 13 matches. These consist of 1,924 serve whistles, 1,922 rally-ending whistles and 541 other whistles in the original labels. A whistle annotation looked like this:
 
 ```json
 {
@@ -328,6 +335,9 @@ This was good enough to move on to rally segmentation.
 
 ---
 
+
+---
+
 ## 4. Rally Segmentation
 
 ### 4.1 Goal
@@ -380,7 +390,7 @@ That was also unreliable:
 
 ### 4.4 CNN Frame Classifier
 
-The working approach was a frame-level CNN classifier.
+The working approach was a frame-level ResNet18 CNN classifier.
 
 The model predicts whether a sampled frame is “in play” or “not in play”.
 
@@ -392,7 +402,7 @@ Not-in-play example:
 
 ![Not in play frame](../data/blog/images/notinplay.png)
 
-The model reached around **92% F1**, which was useful because a rally contains many frames. Even if single-frame classification is imperfect, the timeline can be smoothed and aggregated.
+The frame classifier reached around **92% F1** in the historical evaluation, which was useful because a rally contains many frames. Even if single-frame classification is imperfect, the timeline can be smoothed and aggregated.
 
 To reduce compute, frames were sampled every 8 frames instead of processing the full 60 FPS stream.
 
@@ -510,23 +520,39 @@ Some “false positives” were practically acceptable because they referred to 
 
 ---
 
+### 4.7 Model-based ball activity and human review
+
+The color cue was replaced by above-net ball confidence from YOLO, using the calibrated net-height boundary. The whistle and frame-CNN evidence remain part of the decision cascade. The pipeline now includes an ambiguity review followed by a set-scoped editable timeline. Rally approvals, deletions, boundary changes, splits and additions feed the revised interval list used for clipping and analytics. Video playback includes audio and volume controls.
+
+Away-venue domain shift is an open investigation. The plan is to compare independently reviewed home and away games, reporting classifier errors separately from upstream whistle and downstream ball-model errors.
+
+---
+
 ## 5. Main Pipeline Weakness
 
 The biggest weakness is error propagation.
 
 If whistle detection produces a false whistle near the end of a real rally, the rally can get cut too early. Then a short-rally filter may discard the ending segment, which is exactly the part needed for ground-contact detection.
 
-![Probability Graph](../data/blog/images/graph.png)
+I tested this failure mode on a real rally from the November 19 recording (rally 143). The recording and model outputs are real. In a controlled failure test, I introduced an additional false-whistle detection boundary shortly before the manually annotated floor contact.
 
-The key lesson is:
+![False whistle detection interrupts a real rally before a labeled floor impact](../data/blog/images/false-whistle-real-rally.png)
 
-> Early-stage temporal errors can remove the most important downstream data.
+The CNN samples the video at 5 Hz. Its probabilities are smoothed, then converted to active/inactive states using hysteresis (enter above 0.65, exit below 0.40). Short runs are removed. The decision cascade accepts an interval through the CNN if more than 35% of its samples are classified as active.
 
-Planned fix:
+| Interval | Duration | Active samples | In-play ratio | CNN decision |
+|---|---:|---:|---:|---|
+| Complete rally | 9.34 s | 29/47 | 61.7% | Accept |
+| Before false whistle | 8.80 s | 26/44 | 59.1% | Accept |
+| After false whistle | 0.54 s | 0/3 | 0.0% | Reject |
 
-- improve whistle detection further,
-- use ball detection as an additional signal,
-- evaluate short intervals before discarding them.
+The interesting part is what happens after the false whistle. The ball is still in play, and the manually labeled floor impact occurs another 0.32 seconds later (approximately 19 frames at 60 FPS). But the remaining interval is only 0.54 seconds long, so it contains three classifier samples.
+
+Their smoothed probabilities are 0.640, 0.596 and 0.541. When the interval is evaluated on its own, hysteresis starts in the inactive state. None of these values exceeds the 0.65 entry threshold. The resulting in-play ratio is zero, even though the same samples remain active when the complete rally is evaluated without interruption.
+
+I also ran the original ball model for this recording (YOLO26m-960) over those three samples. There were no detections above the calibrated net-height boundary, so the ball-support rules cannot recover the interval either. The false whistle consequently causes the automatic pipeline to accept the first interval and reject the part containing the actual impact.
+
+This is a concrete example of how early-stage timing errors can propagate through the rest of the pipeline. The ball detector and homography stage cannot estimate a floor impact if that part of the video was removed. The manual timeline editor can repair the rally, while improving the automatic handling of short continuation intervals remains an important area of investigation.
 
 ---
 
@@ -536,30 +562,59 @@ Planned fix:
 
 Detect the volleyball inside rally clips.
 
-At this point, the earlier segmentation stages made the problem much smaller: ball detection no longer needed to run over full match videos, only over relevant clips.
+The segmentation stages make high-cadence ball tracking much cheaper by limiting it to relevant clips. The newer rally classifier also uses a lower-rate ball-detection scan as an additional activity signal.
 
 ---
 
 ### Solution
 
-I annotated around 2000 images, initially using my own labeling tool and later moving to Roboflow for a cleaner workflow.
+I initially used my own labeling tool and later moved to Roboflow for dataset management. The older labeling archives contain 3,168 distinct match-frame identifiers after deduplication of exported and augmented copies. I subsequently collected another 943 labeled images in the landing lab, giving approximately **4,100 personally annotated ball-detection frames** across the two collections.
 
-The model used was:
-
-- **YOLOv11 Object Detection Nano**
+The initial model was YOLOv11n. The current model used for the match33 landing rerun is **YOLO26m**, with 960-pixel inference (`yolo26m_new.pt`). A separate YOLO26m checkpoint was fine-tuned on a hard-case dataset (`yolo26m_hard_finetune_v1_best.pt`).
 
 ---
 
 ### Results
 
-- **mAP@50:** 97.7%
-- **Precision:** 99.5%
-- **Recall:** 92.3%
-- **F1:** 95.8%
+The newer checkpoint was compared against the earlier YOLO26m-960 model using 63 annotated ball images from the held-out November 19 match. The models used the same evaluation images and 960-pixel inference settings.
 
-The model mostly misses far balls, which is acceptable because the ground-contact event of interest happens on the near side of the court.
+| Metric | Earlier YOLO26m-960 | Retrained YOLO26m |
+|---|---:|---:|
+| Precision | 41.8% | 99.9% |
+| Recall | 25.4% | 87.3% |
+| mAP@50 | 22.8% | 88.8% |
+| mAP@50–95 | 7.7% | 59.7% |
 
-A known failure case is very fast motion almost orthogonal to the camera axis, but this is relatively uncommon.
+These results describe the difficult, match-specific evaluation subset. The earlier model also achieved 97.6% mAP@50, 74.9% mAP@50–95, 99.4% precision and 93.2% recall in a separate archived benchmark. The difference between that benchmark and the hard-case evaluation illustrates why it is important to measure performance on the actual footage and difficult impact frames used by the pipeline.
+
+![Examples from the held-out match comparing the previous and retrained YOLO26m models against manually drawn ground-truth boxes](../data/blog/images/ball-model-comparison.jpg)
+
+Motion blur, partial occlusion and stationary false-positive objects remain important limitations. The ball is especially difficult to detect at the instant of floor contact, where its shape may be deformed or its appearance may be blurred.
+
+---
+
+### 6.4 Dataset and hard-case iteration
+
+Later training incorporated a larger mixed-source dataset, combining publicly sourced footage with my own annotated match frames and hard cases. The geometric preprocessing investigation focuses on preserving the full field of view and aspect ratio while retaining small-object detail. The changed ball color, motion blur, deformation and partial occlusions are important failure conditions.
+
+The current landing-lab export includes 943 labeled images: 659 train, 166 validation, 118 test. Of these, 59 are explicit no-ball hard negatives. Matches are separated across splits. The 943 images include 400 exact-impact boxes, 484 additional ball frames and 59 no-ball frames. A trajectory miner surfaces jumps and gaps for targeted label collection. Model overlays are revealed only after the initial landing annotation is saved.
+
+Fine-tuning results on the same hard-case validation (141 images) and locked-test (116 images) splits used in that training iteration:
+
+| Split | Model | Precision | Recall | mAP50 | mAP50–95 |
+|---|---|---:|---:|---:|---:|
+| Validation | Retrained YOLO26m | 99.1% | 81.2% | 89.4% | 52.4% |
+| Validation | Hard-case fine-tuned YOLO26m | 95.0% | 84.8% | 91.6% | 53.6% |
+| Test | Retrained YOLO26m | 98.7% | 75.0% | 82.2% | 49.6% |
+| Test | Hard-case fine-tuned YOLO26m | 98.7% | 72.7% | 81.5% | 49.2% |
+
+The hard-case run shows a validation improvement but a small reduction in held-out image recall. Trajectory and event-level evaluation is therefore also necessary.
+
+### 6.5 Match-specific false-positive exclusions
+
+![Stationary false detections in match33](../data/blog/images/ceiling-failure.jpg)
+
+In match33, the old ball model repeatedly selected stationary ceiling objects. The calibration tool now supports per-match exclusion rectangles. The heatmap stage filters candidate centers within those rectangles before selecting the highest-confidence detection. Switching to the newer model and applying two exclusions increased accepted landing estimates from 2 to 53 of 138 rallies. These counts measure output coverage; ground truth is needed to determine accuracy.
 
 ---
 
@@ -664,6 +719,39 @@ Example saved result:
 
 ---
 
+### 7.4 Independent ground truth and evaluation
+
+The landing lab uses pre-existing rally clips to annotate the exact frame of visible ball-floor compression, with a tight XYXY box and visibility/uncertainty metadata. The annotation is saved before the baseline prediction is revealed. The box center, bottom-center, dimensions and aspect ratio are derived programmatically. The bottom-center approximates the physical contact point.
+
+Current coverage is 1,373 reviewed rallies, including 400 labeled impact frames. Timing is evaluated at ±2 and ±5 frames (approximately 33 ms and 83 ms at 60 FPS). Report event precision/recall/F1, signed and absolute timing error, pixel error, court-space localization error in centimeters, and exact-impact bounding-box recall/IoU separately. The detector need not observe the ball at exact contact if surrounding trajectory evidence is adequate.
+
+### 7.5 Harris trajectory-corner experiment
+
+Rasterize observed image-space ball centers, bridge bounded gaps, calculate a Harris response, and map candidate corners back to the trajectory frame index. A selected corner is an impact candidate. The best prior single-scale configuration used thickness 5, block size 31, kernel size 3 and k=0.04. Experiments compared linear, cubic-spline, PCHIP and local quadratic interpolation between observations with maximum gaps from 5 to 30 frames, retaining an 80 px/frame teleport safeguard. The 43-failure interpolation experiment recovered two events within ±2 after local quadratic interpolation (30-frame gap), compared with one using the previous best configuration; no completely missed event was recovered in that run. This was an exploratory failure-only comparison.
+
+![Harris response on rally 79](../data/blog/images/harris-rally79-response.png)
+
+![Observed and interpolated track example](../data/blog/images/harris-interpolation.png)
+
+A selected example from October 22, rally 83, reduced the original prediction's 51-frame error to zero. The projected point still differed by approximately 0.62 m from the annotated court location.
+
+![Ground-truth and original prediction frames](../data/blog/images/harris-recovery-comparison.jpg)
+
+On a separate full-match locked-test comparison (198 rallies, 56 positive landings, fresh detections), the results were:
+
+| Detector weights | Method | TP ±2 | FP ±2 | F1 ±2 | TP ±5 | Paired MAE (frames) | Paired n |
+|---|---|---:|---:|---:|---:|---:|---:|
+| YOLO26m base | Max-Y | 25 | 30 | 0.450 | 25 | 16.30 | 37 |
+| YOLO26m base | Harris | 39 | 120 | 0.363 | 42 | 8.38 | 53 |
+| Hard fine-tuned | Max-Y | 27 | 25 | 0.500 | 27 | 13.08 | 37 |
+| Hard fine-tuned | Harris | 34 | 127 | 0.313 | 35 | 12.25 | 55 |
+
+The paired MAEs use different sample counts. Harris recovered more timed events but produced many false landing predictions. An inspected false positive corresponded to a real player-ball contact followed by the ball leaving the image; this suggests a possible separate contact-spotting application. Future filtering will test lower-court geometry and trajectory consistency without using ground truth during candidate generation or ranking.
+
+![Court-space projection of rally 148, an independent example](../data/blog/images/harris-court.png)
+
+---
+
 ## 8. Ball Trajectory
 
 ### Goal
@@ -714,15 +802,31 @@ The frontend itself is mostly generated / assisted, but it provides a useful int
 
 ---
 
+The local match-processing workflow includes model selection, calibrated court/net boundaries, set ranges and the review stages. The website publishes match JSON and heatmaps through an Add Match form and supports club-team filtering. Site data is validated before deployment.
+
+---
+
 ## 10. Future Work
 
 The current system is infrastructure for a larger analytics project.
+
+At the current annotation snapshot, the project contains approximately 9,150 saved annotations across the following collections:
+
+| Annotation collection | Count |
+|---|---:|
+| Original ball-detection frames (deduplicated by filename) | 3,168 |
+| Landing lab images | 943 |
+| Whistle events | 4,387 |
+| Player action events | 582 |
+| Jersey labels | 71 |
+
+These are annotation counts across different tasks. The 400 exact-impact labels are already included in the landing-lab image count. The 1,373 manually reviewed rallies provide the wider context for evaluating ground-contact detection.
 
 Possible next steps:
 
 - add a camera on the opposite side of the court,
 - add an orthogonal camera for depth,
-- replace yellow-motion scoring with model-based ball activity,
+- evaluate action-first and visual-only game-state classification against the current model-based ball activity cascade,
 - add pose and action detection,
 - extract serve statistics,
 - generate top-down tactical views,
